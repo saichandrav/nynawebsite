@@ -116,8 +116,8 @@ const ProductDetail = () => {
       {product && (
         <SEO
           title={product.name}
-          description={product.description?.slice(0, 160) || `Buy ${product.name} at Ratnamayuri`}
-          canonical={`https://ratnamayuri.live/product/${product.id}`}
+          description={product.description?.slice(0, 160) || `Buy ${product.name} at Nyna`}
+          canonical={`https://nyna.live/product/${product.id}`}
         />
       )}
       <div className="container mx-auto px-4 py-6 pb-24 lg:pb-12">

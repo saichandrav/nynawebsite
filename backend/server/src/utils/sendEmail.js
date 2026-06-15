@@ -10,7 +10,7 @@ const getResendApiKey = () => {
 
 export const sendEmail = async ({ to, subject, text, html }) => {
   const apiKey = getResendApiKey();
-  const supportEmail = process.env.SUPPORT_EMAIL?.trim() || "suportratnamayuri@gmail.com";
+  const supportEmail = process.env.SUPPORT_EMAIL?.trim() || "support@nyna.com";
   const from = process.env.EMAIL_FROM?.trim() || supportEmail;
 
   if (!to || !subject) {

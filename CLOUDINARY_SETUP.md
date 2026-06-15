@@ -1,6 +1,6 @@
 # Cloudinary Image Storage Setup
 
-Your RatnaMayuri backend has been migrated to use **Cloudinary** for image storage instead of MongoDB. This reduces database size and improves image delivery with CDN.
+Your Nyna backend has been migrated to use **Cloudinary** for image storage instead of MongoDB. This reduces database size and improves image delivery with CDN.
 
 ## Setup Steps
 

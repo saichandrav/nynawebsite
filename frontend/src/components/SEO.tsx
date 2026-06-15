@@ -9,10 +9,12 @@ interface SEOProps {
 }
 
 const defaults = {
-  title: "Ratnamayuri | Luxury Jewellery & Premium Silk Sarees",
+  title: "Nyna | Luxury Jewellery & Premium Silk Sarees in Guntur",
   description:
-    "Shop handcrafted luxury jewellery and premium silk sarees at Ratnamayuri. Perfect for bridal, temple jewellery, weddings and festive collections.",
-  ogImage: "https://ratnamayuri.live/og-image.jpg",
+    "Shop handcrafted luxury jewellery and premium silk sarees at Nyna in Guntur. Explore our exclusive bridal collections, temple jewellery, and authentic silk sarees.",
+  keywords:
+    "Nyna, jewellery in Guntur, silk sarees Guntur, best jewellery shop in Guntur, bridal jewellery, temple jewellery, authentic silk sarees, traditional Indian fashion, Guntur shopping",
+  ogImage: "https://nyna.live/og-image.jpg",
 };
 
 const SEO = ({
@@ -23,7 +25,7 @@ const SEO = ({
   canonical,
 }: SEOProps) => {
   const pageTitle = title
-    ? `${title} | Ratnamayuri`
+    ? `${title} | Nyna`
     : defaults.title;
   const pageDescription = description || defaults.description;
   const pageImage = ogImage || defaults.ogImage;

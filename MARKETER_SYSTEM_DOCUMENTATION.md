@@ -205,7 +205,7 @@ await api.markWeekAsPaid(marketerId, weekStart, weekEnd);
 ## Testing the System
 
 1. **Create a Marketer (Admin)**
-   - Login as admin (`admin@ratnamayuri.demo` / `Admin@123`)
+   - Login as admin (`admin@nyna.demo` / `Admin@123`)
    - Navigate to Admin Dashboard → Marketers tab
    - Fill form and create marketer with coupon code
 

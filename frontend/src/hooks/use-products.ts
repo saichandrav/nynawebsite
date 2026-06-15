@@ -27,3 +27,9 @@ export const useCanReviewProduct = (id?: string, enabled = true) =>
     queryFn: () => api.canReviewProduct(id || ""),
     enabled: Boolean(id) && enabled,
   });
+
+export const usePublicSellers = () =>
+  useQuery({
+    queryKey: ["public-sellers"],
+    queryFn: () => api.getPublicSellers(),
+  });

@@ -27,7 +27,6 @@ const ForgotPassword = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [step, setStep] = useState<"request" | "reset">("request");
   const [isLoading, setIsLoading] = useState(false);
-  const [devOtp, setDevOtp] = useState<string | null>(null);
 
   const requestOtp = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -41,16 +40,7 @@ const ForgotPassword = () => {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || "Failed to send reset code");
 
-      // Dev mode: server returns OTP directly when email isn't configured
-      if (data.devOtp) {
-        setDevOtp(data.devOtp);
-        setOtp(data.devOtp); // auto-fill for convenience
-        toast("Dev mode — OTP auto-filled", {
-          description: "Email not configured. OTP has been filled in for you.",
-        });
-      } else {
-        toast("Reset code sent", { description: "Check your email for the 6-digit code." });
-      }
+      toast("Reset code sent", { description: "Check your email for the 6-digit code." });
 
       setStep("reset");
     } catch (error) {
@@ -89,7 +79,7 @@ const ForgotPassword = () => {
     <main className="min-h-screen px-4 py-10 sm:py-14">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-6 text-center">
-          <p className="text-xs uppercase tracking-[0.3em] text-primary">Ratnamayuri</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-primary">Nyna</p>
           <h1 className="mt-3 text-3xl font-heading font-semibold text-foreground">
             {step === "request" ? "Forgot password?" : "Reset password"}
           </h1>
@@ -127,13 +117,6 @@ const ForgotPassword = () => {
             </form>
           ) : (
             <form className="space-y-4" onSubmit={resetPassword}>
-              {/* Dev-mode OTP banner */}
-              {devOtp && (
-                <div className="rounded-xl border border-amber-400/40 bg-amber-50/10 px-4 py-3 text-xs text-amber-400">
-                  <span className="font-semibold">Dev mode:</span> Email not configured.
-                  Your OTP is <span className="font-mono font-bold tracking-widest">{devOtp}</span>
-                </div>
-              )}
 
               <div className="space-y-2 text-left">
                 <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -185,7 +168,7 @@ const ForgotPassword = () => {
 
               <button
                 type="button"
-                onClick={() => { setStep("request"); setDevOtp(null); setOtp(""); }}
+                onClick={() => { setStep("request"); setOtp(""); }}
                 className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 ← Use a different email

@@ -81,7 +81,7 @@ const PrivacyPolicy = () => {
           <section>
             <h2 className="text-base font-semibold text-foreground mb-2">Support Contact</h2>
             <p>
-              For damaged items accepted, contact within 7 days at 7569321052 or suportratnamayuri@gmail.com.
+              For damaged items accepted, contact within 7 days at 7569321052 or support@nyna.com.
             </p>
           </section>
         </div>

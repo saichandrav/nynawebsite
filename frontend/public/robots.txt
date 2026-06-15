@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://ratnamayuri.live/sitemap.xml
+Sitemap: https://nyna.live/sitemap.xml

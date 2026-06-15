@@ -33,7 +33,7 @@ router.post("/", requireAuth, requireRole("seller"), upload.single("file"), asyn
     const result = await new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
         {
-          folder: "ratnamayuri",
+          folder: "nyna",
           resource_type: "auto",
           public_id: `${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
         },

@@ -3,6 +3,7 @@ import { ShoppingBag, Star, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Product, CheckoutItem } from '@/lib/types';
 import { useCart } from '@/contexts/CartContext';
+import ResponsiveImage from '@/components/ui/ResponsiveImage';
 
 interface ProductCardProps {
   product: Product;
@@ -39,65 +40,93 @@ const ProductCard = ({ product, index = 0 }: ProductCardProps) => {
     >
       <Link
         to={`/product/${product.id}`}
-        className="group block bg-card rounded-lg overflow-hidden border border-border/50 hover-lift"
+        className="group block bg-card rounded-lg overflow-hidden border border-border/50 hover-lift transition-all duration-300 active:scale-95"
+        aria-label={`View ${product.name}`}
       >
-        {/* Image */}
-        <div className="relative aspect-square overflow-hidden bg-secondary">
-          <img
+        {/* Image Container - Production optimized */}
+        <div className="relative aspect-[3/4] overflow-hidden bg-secondary">
+          <ResponsiveImage
             src={product.images[0]}
             alt={product.name}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
+            containerClassName="w-full h-full"
+            showBlurEffect={true}
+            priority={index < 8} // Prioritize first 8 products
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           />
-          {discount > 0 && (
-            <span className="absolute top-2 left-2 px-2 py-0.5 bg-destructive text-destructive-foreground text-xs font-semibold rounded">
-              {discount}% OFF
+          {product.isFeatured && (
+            <span className="absolute top-2.5 left-2.5 px-2 py-1 bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider rounded-sm shadow-md z-10">
+              NEW
             </span>
           )}
-          {/* Cart / Buy Now button */}
-          {inCart ? (
-            <button
-              onClick={handleBuyNow}
-              className="absolute bottom-2 right-2 flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-white text-xs font-semibold rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-lg hover:scale-105 active:scale-95"
-              aria-label="Buy Now"
-            >
-              <Zap size={12} />
-              Buy Now
-            </button>
-          ) : (
-            <button
-              onClick={handleAddToCart}
-              className="absolute bottom-2 right-2 w-10 h-10 luxury-gradient text-primary-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-lg hover:scale-110 active:scale-95"
-              aria-label="Add to cart"
-            >
-              <ShoppingBag size={16} />
-            </button>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="p-3 sm:p-4">
-          <h3 className="font-heading text-sm sm:text-base font-semibold text-foreground leading-snug line-clamp-2 mb-2">
-            {product.name}
-          </h3>
-          <div className="flex items-center gap-1 mb-2">
-            <Star size={12} className="fill-primary text-primary" />
-            <span className="text-xs font-medium text-foreground">{product.rating}</span>
-            <span className="text-xs text-muted-foreground">({product.reviewCount})</span>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-base sm:text-lg font-bold text-foreground">
-              ₹{product.price.toLocaleString('en-IN')}
-            </span>
-            {product.originalPrice && (
-              <span className="text-xs text-muted-foreground line-through">
-                ₹{product.originalPrice.toLocaleString('en-IN')}
+          
+          {/* Rating Badge Overlay - Enhanced for mobile */}
+          {product.rating > 0 && (
+            <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 px-2 py-1.5 bg-white/95 backdrop-blur-sm text-foreground text-[11px] font-bold rounded-md border border-black/5 shadow-md z-10">
+              <span className="font-semibold">{product.rating}</span>
+              <Star size={11} className="fill-emerald-600 text-emerald-600" />
+              <span className="text-black/20 font-normal mx-0.5">|</span>
+              <span className="text-[10px] text-muted-foreground font-medium">
+                {product.reviewCount >= 1000 
+                  ? `${(product.reviewCount / 1000).toFixed(1)}k` 
+                  : product.reviewCount}
               </span>
+            </div>
+          )}
+
+          {/* Action Buttons - Larger touch targets for mobile */}
+          <div className="absolute bottom-2.5 right-2.5 flex flex-col gap-2">
+            {inCart ? (
+              <button
+                onClick={handleBuyNow}
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-400 text-white text-xs sm:text-sm font-semibold rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-lg hover:scale-105 active:scale-95 z-10 min-w-[90px]"
+                aria-label="Buy Now"
+                title="Buy this item now"
+              >
+                <Zap size={14} />
+                <span className="hidden sm:inline">Buy</span>
+              </button>
+            ) : (
+              <button
+                onClick={handleAddToCart}
+                className="w-11 h-11 sm:w-12 sm:h-12 luxury-gradient text-primary-foreground rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-lg hover:scale-110 active:scale-95 z-10 flex-shrink-0"
+                aria-label="Add to cart"
+                title="Add to shopping cart"
+              >
+                <ShoppingBag size={18} />
+              </button>
             )}
           </div>
-          <p className="text-[8px] text-muted-foreground tracking-wider uppercase mb-1">
+        </div>
+
+        {/* Info Section - Better typography & spacing */}
+        <div className="p-2.5 sm:p-3.5 bg-card space-y-1.5">
+          {/* Seller Name */}
+          <p className="text-[11px] sm:text-xs font-bold text-foreground tracking-wide line-clamp-1 uppercase opacity-80">
             {product.seller.name}
           </p>
+          
+          {/* Product Name */}
+          <h3 className="text-xs sm:text-sm text-foreground font-medium line-clamp-2 min-h-[2.5rem]">
+            {product.name}
+          </h3>
+          
+          {/* Price & Discount */}
+          <div className="flex items-baseline gap-1.5 flex-wrap">
+            <span className="text-sm sm:text-base font-bold text-foreground">
+              ₹{product.price.toLocaleString('en-IN')}
+            </span>
+            {product.originalPrice && discount > 0 && (
+              <>
+                <span className="text-[10px] sm:text-xs text-muted-foreground line-through font-normal">
+                  ₹{product.originalPrice.toLocaleString('en-IN')}
+                </span>
+                <span className="text-[10px] sm:text-xs font-semibold text-rose-500 bg-rose-50 px-1.5 py-0.5 rounded">
+                  {discount}% OFF
+                </span>
+              </>
+            )}
+          </div>
         </div>
       </Link>
     </motion.div>

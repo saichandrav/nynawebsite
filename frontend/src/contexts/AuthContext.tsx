@@ -6,8 +6,9 @@ interface AuthContextValue {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string, otp: string) => Promise<void>;
   logout: () => void;
+  googleLogin: (idToken: string) => Promise<AuthUser>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -99,11 +100,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [persist]);
 
-  const signup = useCallback(async (name: string, email: string, password: string) => {
+  const signup = useCallback(async (name: string, email: string, password: string, otp: string) => {
     setIsLoading(true);
     try {
-      const result = await api.signup(name, email, password);
+      const result = await api.signup(name, email, password, otp);
       persist(result.user, result.token);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [persist]);
+
+  const googleLogin = useCallback(async (idToken: string) => {
+    setIsLoading(true);
+    try {
+      const result = await api.googleLogin(idToken);
+      persist(result.user, result.token);
+      return result.user;
     } finally {
       setIsLoading(false);
     }
@@ -114,8 +126,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [persist]);
 
   const value = useMemo(
-    () => ({ user, token, isLoading, login, signup, logout }),
-    [user, token, isLoading, login, signup, logout]
+    () => ({ user, token, isLoading, login, signup, logout, googleLogin }),
+    [user, token, isLoading, login, signup, logout, googleLogin]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,4 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   User as UserIcon,
@@ -25,6 +25,7 @@ import {
   BoxIcon,
   CalendarDays,
   Store,
+  Loader2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Layout from "@/components/layout/Layout";
@@ -33,6 +34,7 @@ import { api, type Order, type AuthUser } from "@/lib/api";
 import { toast } from "@/components/ui/sonner";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { resolveProductImages } from "@/lib/product-images";
+import LogoutModal from "@/components/ui/LogoutModal";
 
 /* ── helpers ────────────────────────────────────────────────── */
 
@@ -111,11 +113,16 @@ const Account = () => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [profile, setProfile] = useState<AuthUser | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
 
   // edit-profile modal
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", phone: "" });
   const [editSaving, setEditSaving] = useState(false);
+
+  // profile photo upload
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   // address form
   const [addressFormOpen, setAddressFormOpen] = useState(false);
@@ -133,7 +140,7 @@ const Account = () => {
   const [pwdOpen, setPwdOpen] = useState(false);
 
   /* ── saved addresses (localStorage) ──────── */
-  const ADDR_KEY = `ratnamayuri_addresses_${user?.id || "anon"}`;
+  const ADDR_KEY = `nyna_addresses_${user?.id || "anon"}`;
 
   const readAddresses = useCallback((): SavedAddress[] => {
     try {
@@ -204,6 +211,25 @@ const Account = () => {
     }
   };
 
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingPhoto(true);
+    try {
+      const { url } = await api.uploadImage(file);
+      const res = await api.updateProfile({ profilePhoto: url });
+      setProfile(res.user);
+      toast.success("Profile photo updated");
+    } catch (err) {
+      toast.error("Failed to upload photo", { description: err instanceof Error ? err.message : "Try again" });
+    } finally {
+      setIsUploadingPhoto(false);
+      // Reset input so the same file can be selected again if needed
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   /* ── address helpers ───────────────────── */
   const addAddress = (e: FormEvent) => {
     e.preventDefault();
@@ -267,17 +293,31 @@ const Account = () => {
           <div className="px-5 py-7 sm:px-8 sm:py-9 flex flex-col sm:flex-row items-center gap-5 sm:gap-7">
             {/* avatar */}
             <div className="relative group">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br from-amber-100 to-amber-50 border-2 border-amber-200/70 flex items-center justify-center text-2xl sm:text-3xl font-heading font-bold text-amber-700 select-none shadow-sm">
-                {getInitials(displayUser?.name)}
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br from-amber-100 to-amber-50 border-2 border-amber-200/70 flex items-center justify-center text-2xl sm:text-3xl font-heading font-bold text-amber-700 select-none shadow-sm overflow-hidden">
+                {displayUser?.profilePhoto ? (
+                  <img src={resolveItemImage(displayUser.profilePhoto)} alt={displayUser.name} className="w-full h-full object-cover" />
+                ) : (
+                  getInitials(displayUser?.name)
+                )}
               </div>
-              <button
-                type="button"
-                onClick={openEdit}
-                className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-card border border-border shadow flex items-center justify-center text-muted-foreground hover:text-primary transition-colors"
-                aria-label="Edit profile picture"
-              >
-                <Camera size={14} />
-              </button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+              />
+              {displayUser?.role === 'seller' && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploadingPhoto}
+                  className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-card border border-border shadow flex items-center justify-center text-muted-foreground hover:text-primary transition-colors disabled:opacity-50"
+                  aria-label="Edit profile picture"
+                >
+                  {isUploadingPhoto ? <Loader2 className="animate-spin" size={14} /> : <Camera size={14} />}
+                </button>
+              )}
             </div>
 
             {/* name / meta */}
@@ -357,7 +397,7 @@ const Account = () => {
               <div className="pt-2 px-2">
                 <button
                   type="button"
-                  onClick={() => { logout(); navigate("/"); }}
+                  onClick={() => setIsLogoutOpen(true)}
                   className="w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 transition-colors"
                 >
                   <LogOut size={17} />
@@ -727,6 +767,16 @@ const Account = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <LogoutModal
+        isOpen={isLogoutOpen}
+        onCancel={() => setIsLogoutOpen(false)}
+        onConfirm={() => {
+          setIsLogoutOpen(false);
+          logout();
+          navigate("/");
+        }}
+      />
     </Layout>
   );
 };
@@ -831,3 +881,4 @@ function OrderRow({ order, full = false }: { order: Order; full?: boolean }) {
 }
 
 export default Account;
+

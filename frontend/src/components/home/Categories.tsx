@@ -1,27 +1,44 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Gem, Sparkles } from 'lucide-react';
-import productNecklace from '@/assets/product-necklace.jpg';
-import productSaree from '@/assets/product-saree.jpg';
-
-const categoryCards = [
-  {
-    title: 'Jewellery',
-    subtitle: 'Gold · Diamond · Bridal · Temple',
-    slug: 'jewellery',
-    image: productNecklace,
-    icon: Gem,
-  },
-  {
-    title: 'Sarees',
-    subtitle: 'Kanjeevaram · Banarasi · Silk · Cotton',
-    slug: 'saree',
-    image: productSaree,
-    icon: Sparkles,
-  },
-];
+import { useProducts } from '@/hooks/use-products';
+import { useMemo } from 'react';
 
 const Categories = () => {
+  const { data: products = [] } = useProducts();
+
+  const categoryCards = useMemo(() => {
+    const getSubcategoriesStr = (catId: string, defaultVal: string) => {
+      const subCats = new Set<string>();
+      products.forEach(p => {
+        if (p.category === catId && p.subCategory) {
+          const trimmed = p.subCategory.trim();
+          if (trimmed) {
+            subCats.add(trimmed);
+          }
+        }
+      });
+      if (subCats.size === 0) return defaultVal;
+      return Array.from(subCats).sort((a, b) => a.localeCompare(b)).slice(0, 4).join(' · ');
+    };
+
+    return [
+      {
+        title: 'Sarees',
+        subtitle: getSubcategoriesStr('saree', 'Silk · Linen · Georgette · Organza'),
+        slug: 'saree',
+        image: '/saree-category.jpg',
+        icon: Sparkles,
+      },
+      {
+        title: 'Jewellery',
+        subtitle: getSubcategoriesStr('jewellery', 'Gold · Diamond · Bridal · Temple'),
+        slug: 'jewellery',
+        image: 'https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&q=80&w=800',
+        icon: Gem,
+      },
+    ];
+  }, [products]);
   return (
     <section className="py-16 sm:py-20 bg-background">
       <div className="container mx-auto px-4">

@@ -60,7 +60,7 @@ router.post("/", requireAuth, async (req, res) => {
 router.get("/", requireAuth, async (req, res) => {
   const isSeller = req.user.role === "seller";
   const query = isSeller
-    ? { "items.seller": req.user.id, status: { $ne: "payment_pending" } }
+    ? { "items.seller": req.user.id, "payment.status": "paid" }
     : { user: req.user.id };
 
   const orders = await Order.find(query).sort({ createdAt: -1 });

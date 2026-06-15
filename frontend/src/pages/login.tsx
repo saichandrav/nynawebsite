@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from '@/components/ui/sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { GoogleLogin } from '@react-oauth/google';
 
 const EyeIcon = ({ open }: { open: boolean }) =>
     open ? (
@@ -19,7 +20,7 @@ const EyeIcon = ({ open }: { open: boolean }) =>
     );
 
 const Login = () => {
-    const { login, isLoading } = useAuth();
+    const { login, googleLogin, isLoading } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -28,6 +29,45 @@ const Login = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const redirectTo = (location.state as { from?: string } | null)?.from || '/';
+
+    const handleGoogleSuccess = async (credentialResponse: any) => {
+        if (!credentialResponse.credential) {
+            toast('Google Sign-In failed', { description: 'No credential returned.' });
+            return;
+        }
+
+        setIsSubmitting(true);
+        try {
+            const loggedInUser = await googleLogin(credentialResponse.credential);
+            toast('Welcome back', { description: 'You are signed in with Google.' });
+
+            if (redirectTo !== '/') {
+                navigate(redirectTo);
+                return;
+            }
+
+            if (loggedInUser.role === 'admin') {
+                navigate('/admin');
+                return;
+            }
+
+            if (loggedInUser.role === 'seller') {
+                navigate('/seller');
+                return;
+            }
+
+            if (loggedInUser.role === 'marketer') {
+                navigate('/marketer');
+                return;
+            }
+
+            navigate('/');
+        } catch (error) {
+            toast('Google Sign-In failed', { description: error instanceof Error ? error.message : 'Try again.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
     const handleLogin = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -78,7 +118,7 @@ const Login = () => {
         <main className="min-h-screen px-4 py-10 sm:py-14">
             <div className="mx-auto w-full max-w-md ">
                 <div className="mb-6 text-center">
-                    <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground text-primary">Ratnamayuri</p>
+                    <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground text-primary">Nyna</p>
                     <h1 className="mt-3 text-3xl font-heading font-semibold text-foreground">Welcome back</h1>
                     <p className="mt-2 text-sm text-muted-foreground">Sign in to continue shopping timeless pieces.</p>
                 </div>
@@ -144,6 +184,27 @@ const Login = () => {
                             </span>
                         </button>
                     </form>
+
+                    <div className="relative my-5">
+                        <div className="absolute inset-0 flex items-center">
+                            <span className="w-full border-t border-border/50" />
+                        </div>
+                        <div className="relative flex justify-center text-xs uppercase">
+                            <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-center w-full">
+                        <GoogleLogin
+                            onSuccess={handleGoogleSuccess}
+                            onError={() => {
+                                toast('Google Sign-In failed', { description: 'Please try again.' });
+                            }}
+                            theme="outline"
+                            shape="pill"
+                            width="320"
+                        />
+                    </div>
                 </div>
 
                 <p className="mt-6 text-center text-xs text-muted-foreground">

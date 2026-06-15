@@ -195,15 +195,10 @@ router.put("/:id", requireAuth, requireRoles(["seller", "admin"]), async (req, r
   product.description = payload.description ?? product.description;
   product.images = payload.images ?? product.images;
   product.stock = payload.stock ?? product.stock;
-  if (isOwner && req.user.role !== "seller") {
-    product.isFeatured = payload.isFeatured ?? product.isFeatured;
-  } else if (isAdmin) {
-    const allowedKeys = ["isFeatured"];
-    const invalidKey = Object.keys(payload).find(key => !allowedKeys.includes(key));
-    if (invalidKey) {
-      return res.status(403).json({ message: "Admins can only toggle featured flag here" });
+  if (isAdmin) {
+    if (payload.isFeatured !== undefined) {
+      product.isFeatured = Boolean(payload.isFeatured);
     }
-    product.isFeatured = Boolean(payload.isFeatured);
   }
 
   await product.save();

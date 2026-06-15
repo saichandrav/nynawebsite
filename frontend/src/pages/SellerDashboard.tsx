@@ -1,15 +1,16 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, ShoppingBag, Plus, MapPin, Phone, Mail, User as UserIcon, ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Package, ShoppingBag, Plus, MapPin, Phone, Mail, User as UserIcon, ChevronDown, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Link, useNavigate } from "react-router-dom";
 import Layout from "@/components/layout/Layout";
 import { api, type Order } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import type { Product } from "@/lib/types";
 import { toast } from "@/components/ui/sonner";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
-import MultiImageUpload from "@/components/products/MultiImageUpload";
-import { resolveProductImages } from "@/lib/product-images";
+import ProductCard from "@/components/products/ProductCard";
+import SEO from "@/components/SEO";
 
 type Tab = "listings" | "orders";
 type OrderCategoryTab = "new" | "shipped" | "other";
@@ -32,42 +33,14 @@ const formatDate = (value: string) =>
     day: "numeric",
   });
 
-const emptyForm = {
-  name: "",
-  category: "jewellery",
-  subCategory: "",
-  price: "",
-  originalPrice: "",
-  description: "",
-  stock: "",
-  uploadedImages: [] as string[],
-};
-
 const SellerDashboard = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<Product | null>(null);
-  const [isPreparingEdit, setIsPreparingEdit] = useState(false);
-  const [form, setForm] = useState({ ...emptyForm });
   const [activeTab, setActiveTab] = useState<Tab>("listings");
   const [activeOrderCategoryTab, setActiveOrderCategoryTab] = useState<OrderCategoryTab>("new");
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [pendingStatuses, setPendingStatuses] = useState<Record<string, Order["status"]>>({});
-  const [listingImageIndex, setListingImageIndex] = useState<Record<string, number>>({});
-  const editorPanelRef = useRef<HTMLElement | null>(null);
-
-  const moveListingImage = (productId: string, imageCount: number, direction: "prev" | "next") => {
-    if (imageCount <= 1) return;
-
-    setListingImageIndex(prev => {
-      const current = prev[productId] ?? 0;
-      const nextIndex = direction === "next"
-        ? (current + 1) % imageCount
-        : (current - 1 + imageCount) % imageCount;
-
-      return { ...prev, [productId]: nextIndex };
-    });
-  };
 
   const { data: products = [], isLoading } = useQuery({
     queryKey: ["seller-products", user?.id],
@@ -80,46 +53,20 @@ const SellerDashboard = () => {
     queryFn: () => api.getOrders(),
   });
 
-  const orders = ordersData?.orders || [];
+  // Only show orders with confirmed payment
+  const orders = (ordersData?.orders || []).filter(
+    order => order.payment?.status === "paid" || order.status !== "payment_pending"
+  );
   const newOrderStatuses = new Set<Order["status"]>(["confirmed", "packed"]);
   const shippedOrderStatuses = new Set<Order["status"]>(["shipped", "delivered"]);
   const newOrders = orders.filter(order => newOrderStatuses.has(order.status));
   const shippedOrders = orders.filter(order => shippedOrderStatuses.has(order.status));
-  const otherOrders = orders.filter(order => !newOrderStatuses.has(order.status) && !shippedOrderStatuses.has(order.status));
+  const otherOrders = orders.filter(order => !newOrderStatuses.has(order.status) && !shippedOrderStatuses.has(order.status) && order.status !== "payment_pending");
   const visibleOrders = activeOrderCategoryTab === "new"
     ? newOrders
     : activeOrderCategoryTab === "shipped"
     ? shippedOrders
     : otherOrders;
-
-  const resetForm = () => {
-    setEditing(null);
-    setForm({ ...emptyForm });
-  };
-
-  const createMutation = useMutation({
-    mutationFn: (payload: Partial<Product>) => api.createProduct(payload),
-    onSuccess: () => {
-      toast("Listing created", { description: "Your product is now live." });
-      queryClient.invalidateQueries({ queryKey: ["seller-products"] });
-      resetForm();
-    },
-    onError: error => {
-      toast("Create failed", { description: error instanceof Error ? error.message : "Try again" });
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Partial<Product> }) => api.updateProduct(id, payload),
-    onSuccess: () => {
-      toast("Listing updated", { description: "Your changes are saved." });
-      queryClient.invalidateQueries({ queryKey: ["seller-products"] });
-      resetForm();
-    },
-    onError: error => {
-      toast("Update failed", { description: error instanceof Error ? error.message : "Try again" });
-    },
-  });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteProduct(id),
@@ -149,56 +96,6 @@ const SellerDashboard = () => {
     },
   });
 
-  const handleEdit = (product: Product) => {
-    setIsPreparingEdit(true);
-    setActiveTab("listings");
-
-    window.setTimeout(() => {
-      setEditing(product);
-      setForm({
-        name: product.name,
-        category: product.category,
-        subCategory: product.subCategory,
-        price: String(product.price),
-        originalPrice: product.originalPrice ? String(product.originalPrice) : "",
-        description: product.description,
-        stock: String(product.stock),
-        uploadedImages: product.images.slice(0, 5),
-      });
-      setIsPreparingEdit(false);
-      editorPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 450);
-  };
-
-  const payload = useMemo(() => {
-    const images = form.uploadedImages.map(url => url.trim()).filter(Boolean).slice(0, 5);
-
-    return {
-      name: form.name.trim(),
-      category: form.category as Product["category"],
-      subCategory: form.subCategory.trim(),
-      price: Number(form.price || 0),
-      originalPrice: form.originalPrice ? Number(form.originalPrice) : undefined,
-      description: form.description.trim(),
-      stock: Number(form.stock || 0),
-      images,
-    };
-  }, [form]);
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!payload.name || !payload.subCategory || !payload.description) {
-      toast("Missing details", { description: "Fill all required fields." });
-      return;
-    }
-
-    if (editing) {
-      updateMutation.mutate({ id: editing.id, payload });
-    } else {
-      createMutation.mutate(payload);
-    }
-  };
-
   const handleStatusSelection = (orderId: string, status: Order["status"]) => {
     setPendingStatuses(prev => ({ ...prev, [orderId]: status }));
   };
@@ -213,7 +110,7 @@ const SellerDashboard = () => {
 
   const renderOrderCard = (order: Order, variant: "new" | "shipped" | "other") => {
     const customer = typeof order.user === "object" ? order.user : null;
-    const addr = (order as any).shippingAddress;
+    const addr = order.shippingAddress;
     const isExpanded = expandedOrder === order.id;
     const statusCls = STATUS_COLORS[order.status] || "bg-gray-100 text-gray-500";
     const selectedStatus = pendingStatuses[order.id] ?? order.status;
@@ -313,12 +210,11 @@ const SellerDashboard = () => {
                   <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Items</p>
                   <div className="divide-y divide-border/40">
                     {order.items.map(item => {
-                      const resolvedImage = item.image ? resolveProductImages([item.image])[0] : "";
                       return (
                       <div key={`${order.id}-${item.product}`} className="flex items-start sm:items-center gap-3 py-2.5 text-sm">
-                        {resolvedImage && (
+                        {item.image && (
                           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden bg-secondary shrink-0">
-                            <img src={resolvedImage} alt={item.name} className="w-full h-full object-cover" />
+                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
@@ -374,6 +270,10 @@ const SellerDashboard = () => {
 
   return (
     <Layout>
+      <SEO
+        title="Seller Dashboard"
+        description="Seller Studio Dashboard. Track and manage your storefront product collection and customer orders."
+      />
       <div className="container mx-auto px-4 py-8 pb-24 lg:pb-12">
         {/* Header */}
         <div className="mb-6">
@@ -418,218 +318,70 @@ const SellerDashboard = () => {
 
         {/* ───────── LISTINGS TAB ───────── */}
         {activeTab === "listings" && (
-          <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-8">
-            <aside ref={editorPanelRef} className="bg-card rounded-2xl border border-border/60 p-6 h-fit">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-heading font-semibold text-foreground">
-                  {editing ? "Edit listing" : "New listing"}
-                </h2>
-                {editing && (
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="text-xs font-semibold text-muted-foreground hover:text-primary"
-                  >
-                    Cancel
-                  </button>
-                )}
+          <div className="space-y-6">
+            <div className="flex items-center justify-between border-b border-border/40 pb-4">
+              <div>
+                <h2 className="text-xl font-heading font-bold text-foreground">Your listings</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">{products.length} active products in your collection</p>
               </div>
+              <Link
+                to="/seller/add-listing"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-full shadow-sm transition-all duration-200 uppercase tracking-wider"
+              >
+                <Plus size={14} />
+                New Listing
+              </Link>
+            </div>
 
-              <form className="space-y-4" onSubmit={handleSubmit}>
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product name</label>
-                  <input
-                    value={form.name}
-                    onChange={event => setForm(prev => ({ ...prev, name: event.target.value }))}
-                    className="w-full rounded-xl border border-input bg-background px-4 py-2.5 text-sm"
-                    placeholder="Royal Heritage Necklace"
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Category</label>
-                    <select
-                      value={form.category}
-                      onChange={event => setForm(prev => ({ ...prev, category: event.target.value }))}
-                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
-                    >
-                      <option value="jewellery">Jewellery</option>
-                      <option value="saree">Saree</option>
-                    </select>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sub category</label>
-                    <input
-                      value={form.subCategory}
-                      onChange={event => setForm(prev => ({ ...prev, subCategory: event.target.value }))}
-                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
-                      placeholder="Bridal"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Price</label>
-                    <input
-                      value={form.price}
-                      onChange={event => setForm(prev => ({ ...prev, price: event.target.value }))}
-                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
-                      placeholder="4999"
-                      type="number"
-                      min="0"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Original</label>
-                    <input
-                      value={form.originalPrice}
-                      onChange={event => setForm(prev => ({ ...prev, originalPrice: event.target.value }))}
-                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
-                      placeholder="5999"
-                      type="number"
-                      min="0"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</label>
-                  <textarea
-                    value={form.description}
-                    onChange={event => setForm(prev => ({ ...prev, description: event.target.value }))}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm min-h-[120px]"
-                    placeholder="Describe the craftsmanship, materials, and occasion."
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Stock</label>
-                    <input
-                      value={form.stock}
-                      onChange={event => setForm(prev => ({ ...prev, stock: event.target.value }))}
-                      className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-sm"
-                      type="number"
-                      min="0"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product photos (optional)</label>
-                    <MultiImageUpload
-                      value={form.uploadedImages}
-                      onChange={images => setForm(prev => ({ ...prev, uploadedImages: images.slice(0, 5) }))}
-                      maxImages={5}
-                    />
-                    <p className="text-[11px] text-muted-foreground">Drag and drop photos or click to browse · Maximum 5 images</p>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full rounded-full luxury-gradient px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-transform hover:scale-[1.01]"
-                  disabled={createMutation.isPending || updateMutation.isPending}
+            {isLoading ? (
+              <div className="py-20 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 size={20} className="animate-spin text-primary" />
+                <span>Loading listings...</span>
+              </div>
+            ) : products.length === 0 ? (
+              <div className="bg-card border border-border/50 rounded-2xl p-12 text-center">
+                <ShoppingBag size={40} className="mx-auto text-muted-foreground/30 mb-3" />
+                <p className="text-sm text-muted-foreground mb-4">You don't have any products listed yet.</p>
+                <Link
+                  to="/seller/add-listing"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 luxury-gradient text-primary-foreground text-xs font-semibold rounded-full"
                 >
-                  {editing ? "Update listing" : "Publish listing"}
-                </button>
-              </form>
-            </aside>
-
-            <section>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-heading font-semibold text-foreground">Your listings</h2>
-                <span className="text-xs text-muted-foreground">{products.length} active</span>
+                  <Plus size={14} />
+                  Add Your First Product
+                </Link>
               </div>
-
-              {isLoading ? (
-                <div className="py-12 text-sm text-muted-foreground">Loading listings...</div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {products.map(product => (
-                    <div key={product.id} className="bg-card rounded-2xl border border-border/60 p-4">
-                      {(() => {
-                        const resolvedImages = resolveProductImages(product.images || []);
-                        const safeImages = resolvedImages.length ? resolvedImages : ["/placeholder.svg"];
-                        const activeIndex = (listingImageIndex[product.id] ?? 0) % safeImages.length;
-
-                        return (
-                          <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-secondary mb-3">
-                            <img
-                              src={safeImages[activeIndex]}
-                              alt={`${product.name} image ${activeIndex + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-
-                            {safeImages.length > 1 && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => moveListingImage(product.id, safeImages.length, "prev")}
-                                  className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/65 transition-colors"
-                                  aria-label={`Previous image for ${product.name}`}
-                                >
-                                  <ChevronLeft size={16} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => moveListingImage(product.id, safeImages.length, "next")}
-                                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/50 text-white flex items-center justify-center hover:bg-black/65 transition-colors"
-                                  aria-label={`Next image for ${product.name}`}
-                                >
-                                  <ChevronRight size={16} />
-                                </button>
-                                <span className="absolute bottom-2 right-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-black/60 text-white">
-                                  {activeIndex + 1}/{safeImages.length}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })()}
-                      <h3 className="font-heading font-semibold text-foreground text-sm mb-1">{product.name}</h3>
-                      <p className="text-xs text-muted-foreground mb-3">
-                        {product.category} · {product.subCategory}
-                      </p>
-                      <div className="flex items-center justify-between text-sm mb-3">
-                        <span className="font-semibold">₹{product.price.toLocaleString("en-IN")}</span>
-                        <span className="text-xs text-muted-foreground">Stock: {product.stock}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
+            ) : (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+                {products.map(product => (
+                  <div key={product.id} className="flex flex-col">
+                    <div className="flex-1">
+                      <ProductCard product={product} />
+                    </div>
+                    <div className="flex items-center gap-2 mt-3.5">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/seller/add-listing?edit=${product.id}`)}
+                        className="flex-1 rounded-full border border-border py-1.5 text-xs font-semibold hover:border-primary hover:text-primary hover:bg-primary/5 transition-all text-center"
+                      >
+                        Edit Details
+                      </button>
+                      <ConfirmDelete
+                        onConfirm={() => deleteMutation.mutate(product.id)}
+                        title="Delete this product?"
+                        description="This product will be permanently removed from your storefront."
+                      >
                         <button
                           type="button"
-                          onClick={() => handleEdit(product)}
-                          disabled={isPreparingEdit}
-                          className="flex-1 rounded-full border border-border px-3 py-2 text-xs font-semibold hover:border-primary hover:text-primary"
+                          className="flex-1 rounded-full border border-border py-1.5 text-xs font-semibold text-destructive hover:border-destructive hover:bg-destructive/5 transition-all text-center"
                         >
-                          Edit
+                          Delete
                         </button>
-                        <ConfirmDelete
-                          onConfirm={() => deleteMutation.mutate(product.id)}
-                          title="Delete this product?"
-                          description="This product will be permanently removed from your storefront."
-                        >
-                          <button
-                            type="button"
-                            className="flex-1 rounded-full border border-border px-3 py-2 text-xs font-semibold text-destructive hover:border-destructive"
-                          >
-                            Delete
-                          </button>
-                        </ConfirmDelete>
-                      </div>
+                      </ConfirmDelete>
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -707,18 +459,6 @@ const SellerDashboard = () => {
                 )}
               </div>
             )}
-          </div>
-        )}
-
-        {isPreparingEdit && (
-          <div className="fixed inset-0 z-50 bg-foreground/20 backdrop-blur-[1px] flex items-center justify-center px-4">
-            <div className="bg-card border border-border rounded-xl px-5 py-4 shadow-lg flex items-center gap-3">
-              <Loader2 size={18} className="animate-spin text-primary" />
-              <div>
-                <p className="text-sm font-semibold text-foreground">Opening editor…</p>
-                <p className="text-xs text-muted-foreground">Preparing product details</p>
-              </div>
-            </div>
           </div>
         )}
       </div>

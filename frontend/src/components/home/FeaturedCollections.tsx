@@ -5,26 +5,23 @@ import { ArrowRight } from 'lucide-react';
 const collections = [
   {
     title: 'Layered Luxe',
-    subtitle: 'Stack it. Style it. Own it.',
-    image:
-      'https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&q=80&w=1200',
-    link: '/products?category=jewellery&style=layered',
+    subtitle: 'Stack it. Drape it. Own it.',
+    image: '/saree-layered-luxe.png',
+    link: '/products?category=saree&sub=silk',
     span: 'large',
   },
   {
     title: 'Ethnic Glow',
-    subtitle: 'Tradition with a twist.',
-    image:
-      'https://images.unsplash.com/photo-1601121141461-9d6647bca1ed?auto=format&fit=crop&q=80&w=800',
-    link: '/products?category=jewellery&style=ethnic',
+    subtitle: 'Tradition with a modern twist.',
+    image: '/saree-ethnic-glow.png',
+    link: '/products?category=saree&sub=cotton',
     span: 'small',
   },
   {
     title: 'Diamond Whisper',
-    subtitle: 'Delicate shine. Big impression.',
-    image:
-      'https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&q=80&w=800',
-    link: '/products?category=jewellery&style=diamond',
+    subtitle: 'Delicate weaves. Timeless impression.',
+    image: '/saree-diamond-whisper.png',
+    link: '/products?category=saree',
     span: 'small',
   },
 ];
@@ -51,10 +48,10 @@ const FeaturedCollections = () => {
           className="text-center mb-10 sm:mb-14"
         >
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-heading font-bold text-foreground tracking-wide uppercase mb-3">
-            Featured Jewellery Collections
+            Featured Saree Collections
           </h2>
           <p className="text-muted-foreground text-sm sm:text-base max-w-md mx-auto">
-            A selection of jewellery designs across categories
+            A curated selection of drapes, weaves &amp; silks across styles
           </p>
         </motion.div>
 

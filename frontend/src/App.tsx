@@ -1,5 +1,6 @@
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
@@ -13,6 +14,7 @@ import RequireAdmin from "@/components/auth/RequireAdmin";
 import RequireMarketer from "@/components/auth/RequireMarketer";
 import RequireSupportAccess from "@/components/auth/RequireSupportAccess";
 import PageTransitionBar from "@/components/ui/PageTransitionBar";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import Index from "./pages/Index";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
@@ -21,6 +23,7 @@ import NotFound from "./pages/NotFound";
 import Login from "./pages/login";
 import Signup from "./pages/Signup";
 import SellerDashboard from "./pages/SellerDashboard";
+import SellerAddListing from "./pages/SellerAddListing";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminSellers from "./pages/AdminSellers";
 import AdminSellerProfile from "./pages/AdminSellerProfile";
@@ -41,27 +44,34 @@ import TermsConditions from "./pages/TermsConditions";
 import ProductPricing from "./pages/ProductPricing";
 import OrderConfirmed from "./pages/OrderConfirmed";
 import SupportDashboard from "./pages/support/SupportDashboard";
+import Brands from "./pages/Brands";
+import BrandDetail from "./pages/BrandDetail";
 
 
 const queryClient = new QueryClient();
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
 
 const App = () => (
-  <HelmetProvider>
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <AuthProvider>
+  <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+    <HelmetProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <AuthProvider>
         <CartProvider>
           <Toaster />
           <Sonner />
-          <BrowserRouter
-            future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-          >
+          <ErrorBoundary>
+            <BrowserRouter
+              future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+            >
             <NavigationLoaderProvider>
               <PageTransitionBar />
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/products" element={<Products />} />
                 <Route path="/product/:id" element={<ProductDetail />} />
+                <Route path="/brands" element={<Brands />} />
+                <Route path="/brands/:sellerId" element={<BrandDetail />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route
@@ -145,6 +155,14 @@ const App = () => (
                   }
                 />
                 <Route
+                  path="/seller/add-listing"
+                  element={
+                    <RequireSeller>
+                      <SellerAddListing />
+                    </RequireSeller>
+                  }
+                />
+                <Route
                   path="/admin"
                   element={
                     <RequireAdmin>
@@ -188,11 +206,13 @@ const App = () => (
               </Routes>
             </NavigationLoaderProvider>
           </BrowserRouter>
+          </ErrorBoundary>
         </CartProvider>
-      </AuthProvider>
-    </TooltipProvider>
-  </QueryClientProvider>
-  </HelmetProvider>
+          </AuthProvider>
+        </TooltipProvider>
+      </QueryClientProvider>
+    </HelmetProvider>
+  </GoogleOAuthProvider>
 );
 
 export default App;

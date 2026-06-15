@@ -47,6 +47,33 @@ router.get("/users", requireAuth, requireRole("admin"), async (_req, res) => {
   }
 });
 
+router.delete("/users/:id", requireAuth, requireRole("admin"), async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (req.user.id === user.id || req.user.id === user._id.toString()) {
+      return res.status(400).json({ message: "You cannot delete your own admin account" });
+    }
+
+    // Clean up based on role
+    if (user.role === "seller") {
+      await Product.deleteMany({ seller: user.id });
+    } else if (user.role === "marketer") {
+      await Coupon.deleteMany({ marketer: user.id });
+      await Commission.deleteMany({ marketer: user.id });
+    }
+
+    await user.deleteOne();
+    return res.json({ success: true });
+  } catch (error) {
+    console.error("Delete user error:", error);
+    return res.status(500).json({ message: "Failed to delete user" });
+  }
+});
+
 router.get("/sellers", requireAuth, requireRole("admin"), async (_req, res) => {
   const sellers = await User.find({ role: "seller" }).sort({ createdAt: -1 });
   return res.json({ sellers: sellers.map(user => user.toJSON()) });
@@ -192,6 +219,7 @@ router.get("/marketers", requireAuth, requireRole("admin"), async (_req, res) =>
         
         return {
           ...marketer.toJSON(),
+          couponCode: coupons[0]?.code || "",
           stats: {
             totalCoupons: coupons.length,
             activeCoupons: coupons.filter(c => c.isActive).length,

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Layout from "@/components/layout/Layout";
 import { api, type Order } from "@/lib/api";
+import { toast } from "@/components/ui/sonner";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { resolveProductImages } from "@/lib/product-images";
@@ -123,20 +124,36 @@ const CancelledBanner = () => (
 
 const ReviewModal = ({
   itemName,
+  productId,
   onClose,
 }: {
   itemName: string;
+  productId: string;
   onClose: () => void;
 }) => {
   const [rating, setRating] = useState(0);
   const [hovered, setHovered] = useState(0);
   const [review, setReview] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = () => {
-    // TODO: wire up to backend review API
-    setSubmitted(true);
-    setTimeout(onClose, 1200);
+  const handleSubmit = async () => {
+    if (rating === 0) return;
+    try {
+      setSubmitting(true);
+      await api.createProductReview(productId, {
+        rating,
+        comment: review.trim() || undefined,
+      });
+      setSubmitted(true);
+      setTimeout(onClose, 1200);
+    } catch (error) {
+      toast("Failed to submit review", {
+        description: error instanceof Error ? error.message : "Something went wrong. Please try again.",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -198,10 +215,10 @@ const ReviewModal = ({
               </button>
               <button
                 onClick={handleSubmit}
-                disabled={rating === 0}
+                disabled={rating === 0 || submitting}
                 className="flex-1 bg-yellow-400 hover:bg-yellow-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-full py-2.5 text-sm font-semibold text-gray-900 transition-colors"
               >
-                Submit Review
+                {submitting ? "Submitting..." : "Submit Review"}
               </button>
             </div>
           </>
@@ -477,6 +494,7 @@ const Orders = () => {
       {reviewItem && (
         <ReviewModal
           itemName={reviewItem.name}
+          productId={reviewItem.productId}
           onClose={() => setReviewItem(null)}
         />
       )}

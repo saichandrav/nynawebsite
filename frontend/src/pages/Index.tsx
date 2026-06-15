@@ -1,6 +1,7 @@
 import Layout from '@/components/layout/Layout';
 import Hero from '@/components/home/Hero';
 import Categories from '@/components/home/Categories';
+import CategoriesStrip from '@/components/home/CategoriesStrip';
 import FeaturedCollections from '@/components/home/FeaturedCollections';
 import FeaturedProducts from '@/components/home/FeaturedProducts';
 import TrustBadges from '@/components/home/TrustBadges';
@@ -10,11 +11,12 @@ const Index = () => {
   return (
     <Layout>
       <SEO
-        title="Luxury Jewellery & Premium Silk Sarees"
-        description="Shop handcrafted luxury jewellery and premium silk sarees at Ratnamayuri. Perfect for bridal, temple jewellery, weddings and festive collections."
-        keywords="Ratnamayuri, jewellery, silk sarees, bridal jewellery, temple jewellery, Indian jewellery online"
-        canonical="https://ratnamayuri.live/"
+        title="Luxury Jewellery & Premium Silk Sarees in Guntur"
+        description="Shop handcrafted luxury jewellery and premium silk sarees at Nyna in Guntur. Perfect for bridal, temple jewellery, weddings and festive collections."
+        keywords="Nyna, jewellery in Guntur, silk sarees Guntur, bridal jewellery, temple jewellery, Indian jewellery online, best saree shop in Guntur"
+        canonical="https://nyna.live/"
       />
+      <CategoriesStrip />
       <Hero />
       <Categories />
       <FeaturedCollections />

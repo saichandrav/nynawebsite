@@ -63,11 +63,9 @@ export const seedDemoProducts = async seller => {
     return;
   }
 
-  const existing = await Product.findOne({ seller: seller.id });
-  if (existing) {
-    return;
+  const demoProductNames = demoProducts.map(p => p.name);
+  const result = await Product.deleteMany({ name: { $in: demoProductNames } });
+  if (result.deletedCount > 0) {
+    console.log(`Successfully removed ${result.deletedCount} demo products from the database.`);
   }
-
-  const seeded = demoProducts.map(product => ({ ...product, seller: seller.id }));
-  await Product.insertMany(seeded);
 };

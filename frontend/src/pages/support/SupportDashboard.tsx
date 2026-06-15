@@ -681,7 +681,7 @@ const SupportDashboard = () => {
         <div className="flex items-center gap-3 px-5 py-5 border-b border-border/40">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white font-bold text-sm">R</div>
           <div>
-            <p className="text-sm font-bold text-foreground leading-none">Ratnamayuri</p>
+            <p className="text-sm font-bold text-foreground leading-none">Nyna</p>
             <p className="text-[10px] text-muted-foreground mt-0.5">Support Console</p>
           </div>
         </div>

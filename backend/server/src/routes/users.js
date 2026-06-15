@@ -13,6 +13,9 @@ router.put("/me", requireAuth, async (req, res) => {
 
   user.name = payload.name ?? user.name;
   user.phone = payload.phone ?? user.phone;
+  if (payload.profilePhoto !== undefined) {
+    user.profilePhoto = payload.profilePhoto;
+  }
   user.address = {
     line1: payload.address?.line1 ?? user.address?.line1,
     line2: payload.address?.line2 ?? user.address?.line2,
@@ -24,6 +27,16 @@ router.put("/me", requireAuth, async (req, res) => {
 
   await user.save();
   return res.json({ user: user.toJSON() });
+});
+
+router.get("/sellers", async (req, res) => {
+  try {
+    const sellers = await User.find({ role: "seller" }).select("name storeName profilePhoto");
+    return res.json({ sellers: sellers.map(s => s.toJSON()) });
+  } catch (error) {
+    console.error("Failed to fetch public sellers", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
 });
 
 export default router;

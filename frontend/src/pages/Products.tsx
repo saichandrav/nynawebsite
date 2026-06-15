@@ -5,15 +5,46 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Layout from '@/components/layout/Layout';
 import ProductCard from '@/components/products/ProductCard';
 import { categories } from '../data/products';
-import { useProducts } from '@/hooks/use-products';
+import { useProducts, usePublicSellers } from '@/hooks/use-products';
 import SEO from '@/components/SEO';
+import { ProductGridSkeleton } from '@/components/ui/Skeleton';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'rating';
+
+const priceBrackets = [
+  { id: 'under-1000', label: 'Under ₹1,000', min: 0, max: 999 },
+  { id: '1000-4999', label: '₹1,000 - ₹4,999', min: 1000, max: 4999 },
+  { id: '5000-9999', label: '₹5,000 - ₹9,999', min: 5000, max: 9999 },
+  { id: 'over-10000', label: '₹10,000+', min: 10000, max: 999999 },
+];
+
+const colorOptions = [
+  { name: 'Green', class: 'bg-emerald-600', matchKeywords: ['green', 'emerald', 'mint'] },
+  { name: 'Pink', class: 'bg-pink-500', matchKeywords: ['pink', 'rose', 'peach'] },
+  { name: 'Red', class: 'bg-red-600', matchKeywords: ['red', 'crimson', 'maroon', 'ruby', 'sinduri'] },
+  { name: 'Gold', class: 'bg-amber-400', matchKeywords: ['gold', 'golden', 'yellow', 'mustard'] },
+  { name: 'Blue', class: 'bg-blue-600', matchKeywords: ['blue', 'indigo', 'cyan', 'teal'] },
+  { name: 'Black', class: 'bg-black', matchKeywords: ['black', 'charcoal', 'dark'] },
+  { name: 'White', class: 'bg-white border border-gray-200', matchKeywords: ['white', 'ivory', 'cream', 'silver'] },
+  { name: 'Purple', class: 'bg-purple-600', matchKeywords: ['purple', 'violet', 'magenta', 'plum'] },
+];
+
+const getProductColor = (product: { name: string; description: string }) => {
+  const text = `${product.name} ${product.description}`.toLowerCase();
+  for (const option of colorOptions) {
+    if (option.matchKeywords.some(keyword => text.includes(keyword))) {
+      return option.name;
+    }
+  }
+  return null;
+};
 
 const Products = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [sort, setSort] = useState<SortOption>('featured');
+  const [sort, setSort] = useState<SortOption>('price-asc');
+  const [selectedPrices, setSelectedPrices] = useState<string[]>([]);
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
 
   const searchQuery = searchParams.get('search') || '';
   const categoryFilter = searchParams.get('category') || '';
@@ -21,6 +52,19 @@ const Products = () => {
   const sellerFilter = searchParams.get('seller') || '';
 
   const { data: products = [], isLoading } = useProducts();
+  const { data: sellersData } = usePublicSellers();
+
+  const togglePriceFilter = (id: string) => {
+    setSelectedPrices(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleColorFilter = (name: string) => {
+    setSelectedColors(prev =>
+      prev.includes(name) ? prev.filter(x => x !== name) : [...prev, name]
+    );
+  };
 
   const filteredProducts = useMemo(() => {
     let result = [...products];
@@ -49,6 +93,25 @@ const Products = () => {
       result = result.filter(p => p.seller.id === sellerFilter);
     }
 
+    // Price range filters
+    if (selectedPrices.length > 0) {
+      result = result.filter(p => {
+        return selectedPrices.some(bracketId => {
+          const bracket = priceBrackets.find(b => b.id === bracketId);
+          if (!bracket) return false;
+          return p.price >= bracket.min && p.price <= bracket.max;
+        });
+      });
+    }
+
+    // Color filters
+    if (selectedColors.length > 0) {
+      result = result.filter(p => {
+        const pColor = getProductColor(p);
+        return pColor && selectedColors.includes(pColor);
+      });
+    }
+
     switch (sort) {
       case 'price-asc':
         result.sort((a, b) => a.price - b.price);
@@ -64,9 +127,32 @@ const Products = () => {
     }
 
     return result;
-  }, [products, searchQuery, categoryFilter, subCategoryFilter, sellerFilter, sort]);
+  }, [products, searchQuery, categoryFilter, subCategoryFilter, sellerFilter, sort, selectedPrices, selectedColors]);
 
-  const activeCategory = categories.find(c => c.id === categoryFilter);
+  const dynamicCategories = useMemo(() => {
+    const baseCategories = [
+      { id: "saree", name: "Sarees", slug: "saree" },
+      { id: "jewellery", name: "Jewellery", slug: "jewellery" },
+    ];
+
+    return baseCategories.map(cat => {
+      const subCats = new Set<string>();
+      products.forEach(p => {
+        if (p.category === cat.id && p.subCategory) {
+          const trimmed = p.subCategory.trim();
+          if (trimmed) {
+            subCats.add(trimmed);
+          }
+        }
+      });
+      return {
+        ...cat,
+        subCategories: Array.from(subCats).sort((a, b) => a.localeCompare(b)),
+      };
+    });
+  }, [products]);
+
+  const activeCategory = dynamicCategories.find(c => c.id === categoryFilter);
 
   const clearFilter = (key: string) => {
     const next = new URLSearchParams(searchParams);
@@ -87,13 +173,48 @@ const Products = () => {
   };
 
   const sellers = useMemo(() => {
-    const sellerMap = new Map<string, { id: string; name: string }>();
-    products.forEach(product => {
-      if (!sellerMap.has(product.seller.id)) {
-        sellerMap.set(product.seller.id, product.seller);
-      }
+    const list = [...(sellersData?.sellers || [])];
+    list.sort((a, b) => {
+      const nameA = (a.storeName || a.name || "").toLowerCase();
+      const nameB = (b.storeName || b.name || "").toLowerCase();
+      const isMuddugummA = nameA.includes("muddugumm");
+      const isMuddugummB = nameB.includes("muddugumm");
+      if (isMuddugummA && !isMuddugummB) return -1;
+      if (!isMuddugummA && isMuddugummB) return 1;
+      return nameA.localeCompare(nameB);
     });
-    return Array.from(sellerMap.values());
+    return list;
+  }, [sellersData]);
+
+  const categoryCounts = useMemo(() => {
+    return {
+      jewellery: products.filter(p => p.category === 'jewellery').length,
+      saree: products.filter(p => p.category === 'saree').length,
+    };
+  }, [products]);
+
+  const sellerCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    products.forEach(p => {
+      counts[p.seller.id] = (counts[p.seller.id] || 0) + 1;
+    });
+    return counts;
+  }, [products]);
+
+  const priceCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    priceBrackets.forEach(b => {
+      counts[b.id] = products.filter(p => p.price >= b.min && p.price <= b.max).length;
+    });
+    return counts;
+  }, [products]);
+
+  const colorCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    colorOptions.forEach(c => {
+      counts[c.name] = products.filter(p => getProductColor(p) === c.name).length;
+    });
+    return counts;
   }, [products]);
 
   const sellerInfo = sellerFilter ? sellers.find(s => s.id === sellerFilter) : null;
@@ -102,31 +223,18 @@ const Products = () => {
     <Layout>
       <SEO
         title="Browse Products"
-        description="Explore our collection of handcrafted jewellery, silk sarees, and traditional Indian fashion at Ratnamayuri."
+        description="Explore our collection of handcrafted jewellery, silk sarees, and traditional Indian fashion at Nyna."
         keywords="buy jewellery online, silk sarees, bridal jewellery, temple jewellery, Indian fashion"
-        canonical="https://ratnamayuri.live/products"
+        canonical="https://nyna.live/products"
       />
-      <div className="container mx-auto px-4 py-6 pb-24 lg:pb-12">
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-6">
-          <Link to="/" className="hover:text-primary transition-colors">Home</Link>
-          <span>/</span>
-          {categoryFilter ? (
-            <>
-              <Link to="/products" className="hover:text-primary transition-colors">Products</Link>
-              <span>/</span>
-              <span className="text-foreground capitalize">{categoryFilter === 'saree' ? 'Sarees' : 'Jewellery'}</span>
-            </>
-          ) : (
-            <span className="text-foreground">All Products</span>
-          )}
-        </div>
+      <div className="container mx-auto px-4 pt-1 pb-24 lg:pb-12">
+
 
         {/* Page Title */}
-        <div className="mb-6">
+        <div className="mb-2">
           {sellerInfo ? (
             <div>
-              <h1 className="text-2xl sm:text-3xl font-heading font-bold text-foreground">{sellerInfo.name}</h1>
+              <h1 className="text-2xl sm:text-3xl font-heading font-bold text-foreground">{sellerInfo.storeName || sellerInfo.name}</h1>
               <p className="text-sm text-muted-foreground mt-1">Verified Seller · {filteredProducts.length} products</p>
             </div>
           ) : (
@@ -141,7 +249,7 @@ const Products = () => {
         </div>
 
         {/* Category Tabs */}
-        <div className="flex items-center gap-2 mb-4 overflow-x-auto scrollbar-hide">
+        <div className="flex items-center gap-2 mb-2 overflow-x-auto scrollbar-hide">
           <button
             onClick={() =>
               updateSearchParams(next => {
@@ -155,7 +263,7 @@ const Products = () => {
           >
             All 
           </button>
-          {categories.map(cat => (
+          {dynamicCategories.map(cat => (
             <button
               key={cat.id}
               onClick={() =>
@@ -175,7 +283,7 @@ const Products = () => {
 
         {/* Sub-category chips */}
         {activeCategory && (
-          <div className="flex items-center gap-2 mb-4 overflow-x-auto scrollbar-hide">
+          <div className="flex items-center gap-2 mb-2 overflow-x-auto scrollbar-hide">
             {activeCategory.subCategories.map(sub => (
               <button
                 key={sub}
@@ -194,7 +302,7 @@ const Products = () => {
         )}
 
         {/* Active filters & Sort */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 flex-wrap">
             {searchQuery && (
               <span className="trust-badge text-xs">
@@ -222,9 +330,9 @@ const Products = () => {
                 onChange={e => setSort(e.target.value as SortOption)}
                 className="appearance-none pl-3 pr-8 py-2 bg-secondary rounded-lg text-xs font-medium text-foreground border-none focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
               >
-                <option value="featured">Featured</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
+                <option value="featured">Featured</option>
                 <option value="rating">Top Rated</option>
               </select>
               <ChevronDown size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
@@ -234,22 +342,129 @@ const Products = () => {
 
         <div className="flex gap-8">
           {/* Desktop Sidebar Filters */}
-          <aside className="hidden lg:block w-56 shrink-0">
+          <aside className="hidden lg:block w-56 shrink-0 border-r border-border/40 pr-6">
             <div className="sticky top-28 space-y-6">
-              <div>
-                <h4 className="font-heading text-sm font-semibold text-foreground mb-3">Sellers</h4>
-                <div className="space-y-2">
-                  {sellers.map(s => (
-                    <button
-                      key={s.id}
-                      onClick={() => sellerFilter === s.id ? clearFilter('seller') : setFilter('seller', s.id)}
-                      className={`block w-full text-left text-xs py-1.5 px-2 rounded transition-colors ${
-                        sellerFilter === s.id ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      {s.name}
-                    </button>
-                  ))}
+              <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                <h3 className="font-heading text-sm font-bold text-foreground tracking-wider uppercase">Filters</h3>
+                {(categoryFilter || sellerFilter || selectedPrices.length > 0 || selectedColors.length > 0) && (
+                  <button
+                    onClick={() => {
+                      clearFilter('category');
+                      clearFilter('seller');
+                      setSelectedPrices([]);
+                      setSelectedColors([]);
+                    }}
+                    className="text-[10px] font-bold text-rose-500 hover:text-rose-600 uppercase tracking-wider transition-colors"
+                  >
+                    Clear All
+                  </button>
+                )}
+              </div>
+
+              {/* Categories Filter */}
+              <div className="border-b border-border/60 pb-5">
+                <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-3">Categories</h4>
+                <div className="space-y-2.5">
+                  <label className="flex items-center gap-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={categoryFilter === 'saree'}
+                      onChange={() => categoryFilter === 'saree' ? clearFilter('category') : setFilter('category', 'saree')}
+                      className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4 w-4 accent-rose-500 cursor-pointer"
+                    />
+                    <span className={categoryFilter === 'saree' ? 'text-foreground font-semibold font-medium' : 'font-medium'}>Sarees</span>
+                    <span className="text-[10px] text-muted-foreground/80 font-normal">({categoryCounts.saree})</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={categoryFilter === 'jewellery'}
+                      onChange={() => categoryFilter === 'jewellery' ? clearFilter('category') : setFilter('category', 'jewellery')}
+                      className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4 w-4 accent-rose-500 cursor-pointer"
+                    />
+                    <span className={categoryFilter === 'jewellery' ? 'text-foreground font-semibold font-medium' : 'font-medium'}>Jewellery</span>
+                    <span className="text-[10px] text-muted-foreground/80 font-normal">({categoryCounts.jewellery})</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Brands/Sellers Filter */}
+              <div className="border-b border-border/60 pb-5">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider">Brand</h4>
+                  <svg className="w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+                <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 scrollbar-thin">
+                  {sellers.map(s => {
+                    const count = sellerCounts[s.id] || 0;
+                    return (
+                      <label key={s.id} className="flex items-center gap-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={sellerFilter === s.id}
+                          onChange={() => sellerFilter === s.id ? clearFilter('seller') : setFilter('seller', s.id)}
+                          className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4 w-4 accent-rose-500 cursor-pointer"
+                        />
+                        <span className={sellerFilter === s.id ? 'text-foreground font-semibold font-medium' : 'font-medium'}>{s.storeName || s.name}</span>
+                        <span className="text-[10px] text-muted-foreground/80 font-normal">({count})</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Price Filter */}
+              <div className="border-b border-border/60 pb-5">
+                <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-3">Price</h4>
+                <div className="space-y-2.5">
+                  {priceBrackets.map(b => {
+                    const count = priceCounts[b.id] || 0;
+                    const isChecked = selectedPrices.includes(b.id);
+                    return (
+                      <label key={b.id} className="flex items-center gap-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => togglePriceFilter(b.id)}
+                          className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4 w-4 accent-rose-500 cursor-pointer"
+                        />
+                        <span className={isChecked ? 'text-foreground font-semibold font-medium' : 'font-medium'}>{b.label}</span>
+                        <span className="text-[10px] text-muted-foreground/80 font-normal">({count})</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Color Filter */}
+              <div className="pb-2">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider">Color</h4>
+                  <svg className="w-3.5 h-3.5 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+                <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1 scrollbar-thin">
+                  {colorOptions.map(c => {
+                    const count = colorCounts[c.name] || 0;
+                    const isChecked = selectedColors.includes(c.name);
+                    if (count === 0) return null;
+                    return (
+                      <label key={c.name} className="flex items-center gap-2.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleColorFilter(c.name)}
+                          className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4 w-4 accent-rose-500 cursor-pointer"
+                        />
+                        <span className={`w-3.5 h-3.5 rounded-full inline-block shrink-0 ${c.class}`} />
+                        <span className={isChecked ? 'text-foreground font-semibold font-medium' : 'font-medium'}>{c.name}</span>
+                        <span className="text-[10px] text-muted-foreground/80 font-normal">({count})</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -258,10 +473,7 @@ const Products = () => {
           {/* Product Grid */}
           <div className="flex-1">
             {isLoading ? (
-              <div className="text-center py-20">
-                <p className="text-lg font-heading text-foreground mb-2">Loading products</p>
-                <p className="text-sm text-muted-foreground">Fetching the latest collections.</p>
-              </div>
+              <ProductGridSkeleton count={8} />
             ) : filteredProducts.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-lg font-heading text-foreground mb-2">No products found</p>
@@ -271,7 +483,7 @@ const Products = () => {
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4 lg:gap-5">
                 {filteredProducts.map((product, i) => (
                   <ProductCard key={product.id} product={product} index={i} />
                 ))}
@@ -296,34 +508,127 @@ const Products = () => {
                 animate={{ y: 0 }}
                 exit={{ y: '100%' }}
                 transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl p-6 max-h-[70vh] overflow-y-auto lg:hidden"
+                className="fixed bottom-0 left-0 right-0 z-50 bg-card rounded-t-2xl p-6 max-h-[80vh] overflow-y-auto lg:hidden"
               >
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="font-heading text-lg font-bold">Filters</h3>
+                <div className="flex items-center justify-between border-b border-border/60 pb-4 mb-5">
+                  <div className="flex items-baseline gap-3">
+                    <h3 className="font-heading text-lg font-bold">Filters</h3>
+                    {(categoryFilter || sellerFilter || selectedPrices.length > 0 || selectedColors.length > 0) && (
+                      <button
+                        onClick={() => {
+                          clearFilter('category');
+                          clearFilter('seller');
+                          setSelectedPrices([]);
+                          setSelectedColors([]);
+                        }}
+                        className="text-xs font-semibold text-rose-500 hover:text-rose-600 uppercase tracking-wider"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
                   <button onClick={() => setIsFilterOpen(false)}>
                     <X size={20} />
                   </button>
                 </div>
-                <div className="space-y-4">
-                  <h4 className="font-heading text-sm font-semibold">Sellers</h4>
-                  {sellers.map(s => (
-                    <button
-                      key={s.id}
-                      onClick={() => {
-                        if (sellerFilter === s.id) {
-                          clearFilter('seller');
-                        } else {
-                          setFilter('seller', s.id);
-                        }
-                        setIsFilterOpen(false);
-                      }}
-                      className={`block w-full text-left text-sm py-2 px-3 rounded-lg transition-colors ${
-                        sellerFilter === s.id ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground'
-                      }`}
-                    >
-                      {s.name}
-                    </button>
-                  ))}
+                
+                <div className="space-y-6 pb-8">
+                  {/* Category section */}
+                  <div>
+                    <h4 className="font-heading text-sm font-semibold text-foreground uppercase tracking-wider mb-3">Categories</h4>
+                    <div className="space-y-3">
+                      <label className="flex items-center gap-2.5 text-sm text-muted-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={categoryFilter === 'saree'}
+                          onChange={() => categoryFilter === 'saree' ? clearFilter('category') : setFilter('category', 'saree')}
+                          className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4.5 w-4.5 accent-rose-500"
+                        />
+                        <span className={categoryFilter === 'saree' ? 'text-foreground font-semibold' : ''}>Sarees</span>
+                        <span className="text-xs text-muted-foreground/80 font-normal">({categoryCounts.saree})</span>
+                      </label>
+                      <label className="flex items-center gap-2.5 text-sm text-muted-foreground cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={categoryFilter === 'jewellery'}
+                          onChange={() => categoryFilter === 'jewellery' ? clearFilter('category') : setFilter('category', 'jewellery')}
+                          className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4.5 w-4.5 accent-rose-500"
+                        />
+                        <span className={categoryFilter === 'jewellery' ? 'text-foreground font-semibold' : ''}>Jewellery</span>
+                        <span className="text-xs text-muted-foreground/80 font-normal">({categoryCounts.jewellery})</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Brand section */}
+                  <div>
+                    <h4 className="font-heading text-sm font-semibold text-foreground uppercase tracking-wider mb-3">Brands</h4>
+                    <div className="space-y-3">
+                      {sellers.map(s => {
+                        const count = sellerCounts[s.id] || 0;
+                        return (
+                          <label key={s.id} className="flex items-center gap-2.5 text-sm text-muted-foreground cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={sellerFilter === s.id}
+                              onChange={() => sellerFilter === s.id ? clearFilter('seller') : setFilter('seller', s.id)}
+                              className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4.5 w-4.5 accent-rose-500"
+                            />
+                            <span className={sellerFilter === s.id ? 'text-foreground font-semibold' : ''}>{s.storeName || s.name}</span>
+                            <span className="text-xs text-muted-foreground/80 font-normal">({count})</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Price section */}
+                  <div>
+                    <h4 className="font-heading text-sm font-semibold text-foreground uppercase tracking-wider mb-3">Price</h4>
+                    <div className="space-y-3">
+                      {priceBrackets.map(b => {
+                        const count = priceCounts[b.id] || 0;
+                        const isChecked = selectedPrices.includes(b.id);
+                        return (
+                          <label key={b.id} className="flex items-center gap-2.5 text-sm text-muted-foreground cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => togglePriceFilter(b.id)}
+                              className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4.5 w-4.5 accent-rose-500"
+                            />
+                            <span className={isChecked ? 'text-foreground font-semibold' : ''}>{b.label}</span>
+                            <span className="text-xs text-muted-foreground/80 font-normal">({count})</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Color section */}
+                  <div>
+                    <h4 className="font-heading text-sm font-semibold text-foreground uppercase tracking-wider mb-3">Color</h4>
+                    <div className="space-y-3">
+                      {colorOptions.map(c => {
+                        const count = colorCounts[c.name] || 0;
+                        const isChecked = selectedColors.includes(c.name);
+                        if (count === 0) return null;
+                        return (
+                          <label key={c.name} className="flex items-center gap-2.5 text-sm text-muted-foreground cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => toggleColorFilter(c.name)}
+                              className="rounded border-muted-foreground/30 text-rose-500 focus:ring-rose-500 h-4.5 w-4.5 accent-rose-500"
+                            />
+                            <span className={`w-4 h-4 rounded-full inline-block shrink-0 ${c.class}`} />
+                            <span className={isChecked ? 'text-foreground font-semibold' : ''}>{c.name}</span>
+                            <span className="text-xs text-muted-foreground/80 font-normal">({count})</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </motion.div>
             </>

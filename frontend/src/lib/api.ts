@@ -10,6 +10,7 @@ export interface AuthUser {
   role: UserRole;
   storeName?: string;
   phone?: string;
+  profilePhoto?: string | null;
   address?: {
     line1?: string;
     line2?: string;
@@ -94,6 +95,7 @@ export interface AdminUser {
   phone?: string;
   storeName?: string;
   createdAt?: string;
+  couponCode?: string;
 }
 
 export interface AdminSummary {
@@ -147,10 +149,22 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }) as Promise<{ token: string; user: AuthUser }>;
   },
-  async signup(name: string, email: string, password: string) {
+  async signup(name: string, email: string, password: string, otp: string) {
     return apiFetch("/auth/signup", {
       method: "POST",
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, otp }),
+    }) as Promise<{ token: string; user: AuthUser }>;
+  },
+  async requestSignupOtp(name: string, email: string) {
+    return apiFetch("/auth/signup/request-otp", {
+      method: "POST",
+      body: JSON.stringify({ name, email }),
+    }) as Promise<{ message: string; devOtp?: string }>;
+  },
+  async googleLogin(idToken: string) {
+    return apiFetch("/auth/google-login", {
+      method: "POST",
+      body: JSON.stringify({ idToken }),
     }) as Promise<{ token: string; user: AuthUser }>;
   },
   async me() {
@@ -231,6 +245,9 @@ export const api = {
   },
   async getAdminUsers() {
     return apiFetch("/admin/users") as Promise<{ users: AdminUser[] }>;
+  },
+  async deleteAdminUser(id: string) {
+    return apiFetch(`/admin/users/${id}`, { method: "DELETE" }) as Promise<{ success: boolean }>;
   },
   async getAdminOrders() {
     return apiFetch("/admin/orders") as Promise<{ orders: Order[] }>;
@@ -319,10 +336,19 @@ export const api = {
   async getUserProfile() {
     return apiFetch("/auth/me") as Promise<{ user: AuthUser }>;
   },
-  async updateProfile(payload: { name?: string; phone?: string; address?: Record<string, string> }) {
+  async updateProfile(payload: { name?: string; phone?: string; profilePhoto?: string | null; address?: Record<string, string> }) {
     return apiFetch("/users/me", {
       method: "PUT",
       body: JSON.stringify(payload),
     }) as Promise<{ user: AuthUser }>;
+  },
+  async updateProductFeatured(id: string, isFeatured: boolean) {
+    return apiFetch(`/admin/products/${id}/feature`, {
+      method: "PATCH",
+      body: JSON.stringify({ isFeatured }),
+    }) as Promise<{ product: Product }>;
+  },
+  async getPublicSellers() {
+    return apiFetch("/users/sellers") as Promise<{ sellers: Array<{ id: string; name: string; storeName?: string; profilePhoto?: string | null }> }>;
   },
 };

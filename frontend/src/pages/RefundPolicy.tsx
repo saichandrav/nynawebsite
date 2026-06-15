@@ -19,7 +19,7 @@ const RefundPolicy = () => {
             <h2 className="text-base font-semibold text-foreground mb-2">How to Return</h2>
             <ul className="list-disc pl-5 space-y-1">
               <li>Call the helpdesk at 1800-212-4558 within 7 days (10:00 am - 5:30 pm IST, except Sundays).</li>
-              <li>For damaged items accepted, contact 7569321052 or email suportratnamayuri@gmail.com within 7 days.</li>
+              <li>For damaged items accepted, contact 7569321052 or email support@nyna.com within 7 days.</li>
               <li>Returns are collected by courier, and the original invoice is required.</li>
             </ul>
           </section>
