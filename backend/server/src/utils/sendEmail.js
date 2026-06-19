@@ -13,6 +13,10 @@ export const sendEmail = async ({ to, subject, text, html }) => {
   const supportEmail = process.env.SUPPORT_EMAIL?.trim() || "support@nyna.com";
   const from = process.env.EMAIL_FROM?.trim() || supportEmail;
 
+  console.log("EMAIL_FROM ENV:", process.env.EMAIL_FROM);
+  console.log("FROM USED:", from);
+  console.log("SUPPORT_EMAIL:", supportEmail);
+
   if (!to || !subject) {
     throw new Error("Email 'to' and 'subject' are required");
   }

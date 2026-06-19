@@ -6,7 +6,7 @@ import Layout from '@/components/layout/Layout';
 import ProductCard from '@/components/products/ProductCard';
 import { useProducts, usePublicSellers } from '@/hooks/use-products';
 import SEO from '@/components/SEO';
-import { ProductGridSkeleton } from '@/components/ui/Skeleton';
+import { ProductGridSkeleton } from '@/components/ui/skeleton';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'rating';
 
